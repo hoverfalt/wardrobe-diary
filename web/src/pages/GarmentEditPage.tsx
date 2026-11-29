@@ -72,8 +72,10 @@ export function GarmentEditPage({ uid, id, wardrobe }: { uid: string; id: string
     if (!newPhoto || newPhoto.errors.length > 0) return;
     setPhotoStatus("Uploading…");
     try {
-      await uploadGarmentPhoto(stored!.photo, newPhoto.file);
-      await saveGarment(uid, id, { ...stored!, photoVersion: new Date().toISOString() }, "Photo replaced");
+      // A duplicate shares its original's photo file: its own photo is saved under its own id, never over the
+      // original's.
+      await uploadGarmentPhoto(id, newPhoto.file);
+      await saveGarment(uid, id, { ...stored!, photo: id, photoVersion: new Date().toISOString() }, "Photo replaced");
       setNewPhoto(null);
       setPickerKey((k) => k + 1);
       setPhotoStatus("Photo replaced.");

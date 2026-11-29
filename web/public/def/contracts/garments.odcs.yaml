@@ -3,7 +3,7 @@ apiVersion: v3.0.2
 kind: DataContract
 id: wardrobe-diary-garments
 name: Garments
-version: 0.5.5
+version: 0.5.6
 status: active
 domain: wardrobe-diary
 dataProduct: The Wardrobe Diary Project
@@ -30,7 +30,7 @@ schema:
         required: true
         primaryKey: true
         unique: true
-        description: Garment id, from the original Sheet's Photo id (e.g. Jackets_and_hoodies-006); also the photo file name.
+        description: Garment id, from the original Sheet's Photo id (e.g. Jackets_and_hoodies-006); also the photo file name, except for a duplicate that still shares its original's photo.
         quality:
           - type: text
             description: pattern <Category_words>-NNN; unique
@@ -59,7 +59,7 @@ schema:
         logicalType: string
         physicalType: text
         required: true
-        description: Photo file name without .png in public storage.
+        description: "Photo file name without .png in public storage: the garment's id, or for a duplicate the original's until its own photo is uploaded."
       - name: photoVersion
         logicalType: string
         physicalType: text

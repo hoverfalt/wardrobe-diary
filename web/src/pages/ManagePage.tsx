@@ -5,8 +5,8 @@ import { Link } from "../components/Link";
 import { photoUrl } from "../firebase";
 import { CATEGORY_ORDER, compareCategories } from "../lib/categories";
 import { formatFi, todayIso } from "../lib/dates";
-import { updateGarments } from "../data/repo";
-import { applyBulk, type BulkAction } from "../lib/garmentForm";
+import { createGarments, updateGarments } from "../data/repo";
+import { applyBulk, planDuplicates, type BulkAction } from "../lib/garmentForm";
 import { materialsIssue, type MaterialsIssue } from "../lib/materials";
 import { hasTag, TAG_IDS, TAGS, tagSearchText, type Tag } from "../lib/tags";
 import { TagBadges } from "../components/TagBadges";
@@ -119,6 +119,7 @@ export function ManagePage({ uid, wardrobe }: { uid: string; wardrobe: Wardrobe 
         <BulkBar
           uid={uid}
           garments={wardrobe.garments.filter((g) => selected.has(g.id))}
+          all={wardrobe.garments}
           onDone={() => setSelected(new Set())}
         />
       )}
@@ -169,11 +170,12 @@ export function ManagePage({ uid, wardrobe }: { uid: string; wardrobe: Wardrobe 
   );
 }
 
-type ActionType = Exclude<BulkAction["type"], "tag"> | "available" | `tag:${Tag}` | `untag:${Tag}`;
+type ActionType = Exclude<BulkAction["type"], "tag"> | "duplicate" | "available" | `tag:${Tag}` | `untag:${Tag}`;
 
-/** Bulk changes for the selected garments: divest on a date, mark active again, or set the category.
- *  Garments a change can't apply to are listed and left out. */
-function BulkBar({ uid, garments, onDone }: { uid: string; garments: Garment[]; onDone: () => void }) {
+/** Bulk changes for the selected garments: divest on a date, duplicate, mark active again, set the category,
+ *  tags. Garments a change can't apply to are listed and left out. Duplicates (lib/garmentForm.ts
+ *  `planDuplicates`) are listed with their new names and ids before they are created. */
+function BulkBar({ uid, garments, all, onDone }: { uid: string; garments: Garment[]; all: Garment[]; onDone: () => void }) {
   const [type, setType] = useState<ActionType>("divest");
   const [date, setDate] = useState(todayIso());
   const [category, setCategory] = useState(CATEGORY_ORDER[0]);
@@ -185,14 +187,22 @@ function BulkBar({ uid, garments, onDone }: { uid: string; garments: Garment[]; 
     : type === "available" ? { type: "unavailable", value: false }
     : type.startsWith("tag:") ? { type: "tag", tag: type.slice(4) as Tag, value: true }
     : type.startsWith("untag:") ? { type: "tag", tag: type.slice(6) as Tag, value: false }
-    : { type: type as "activate" };
-  const results = garments.map((g) => ({ g, r: applyBulk(g, action) }));
+    : { type: "activate" };
+  const duplicates = type === "duplicate" ? planDuplicates(garments, all) : [];
+  const results = garments.map((g) => ({ g, r: type === "duplicate" ? g : applyBulk(g, action) }));
   const ok = results.filter((x) => typeof x.r !== "string").map((x) => x.g);
   const skipped = results.filter((x) => typeof x.r === "string");
 
   async function apply() {
     setStatus("Saving…");
     try {
+      if (type === "duplicate") {
+        const names = new Map(garments.map((g) => [g.id, g.item]));
+        await createGarments(uid, duplicates.map((d) => ({ ...d, note: `Duplicate of ${names.get(d.from)} (${d.from})` })));
+        setStatus("");
+        onDone();
+        return;
+      }
       await updateGarments(
         uid,
         ok.map((g) => ({
@@ -216,6 +226,7 @@ function BulkBar({ uid, garments, onDone }: { uid: string; garments: Garment[]; 
       <strong>{garments.length} selected</strong>
       <select value={type} onChange={(e) => setType(e.target.value as ActionType)} aria-label="Bulk change">
         <option value="divest">Divest on</option>
+        <option value="duplicate">Duplicate</option>
         <option value="activate">Mark active again</option>
         <option value="category">Set category to</option>
         <option value="unavailable">Mark: details can't be completed (divested only)</option>
@@ -234,6 +245,12 @@ function BulkBar({ uid, garments, onDone }: { uid: string; garments: Garment[]; 
       </button>
       <button type="button" onClick={onDone}>Clear selection</button>
       {status && <span className={status.startsWith("Saving failed") ? "error" : "muted"}>{status}</span>}
+      {duplicates.length > 0 && (
+        <small className="muted">
+          Creates: {duplicates.map((d) => `${d.fields.item} (${d.id})`).join("; ")}. Copies are active, with no
+          wears, and share the original's photo until you replace it.
+        </small>
+      )}
       {skipped.length > 0 && (
         <small className="muted">
           Left out: {skipped.map((x) => `${x.g.item} (${x.r})`).join("; ")}

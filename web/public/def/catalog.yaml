@@ -28,11 +28,11 @@ datasets:
       - {from: dataset:legacy-sheet, activity: "Sheet → Firestore migration and sync", until: 2026-10-09, decision: decision:D-4}
       - {from: owner, activity: edited in the app (/manage), since: 2026-10-09}
     fields:
-      - {name: id, type: text, required: true, definition: "Garment id, from the original Sheet's Photo id (e.g. Jackets_and_hoodies-006); also the photo file name.", constraints: "pattern <Category_words>-NNN; unique"}
+      - {name: id, type: text, required: true, definition: "Garment id, from the original Sheet's Photo id (e.g. Jackets_and_hoodies-006); also the photo file name, except for a duplicate that still shares its original's photo.", constraints: "pattern <Category_words>-NNN; unique"}
       - {name: category, type: text, required: true, definition: The garment's category., constraints: one of the 13 standard categories, term: term:category}
       - {name: item, type: text, required: true, definition: "Name (brand, model, colour; numbered when identical items exist)."}
       - {name: details, type: text, required: false, definition: Free-text details such as size or model code.}
-      - {name: photo, type: text, required: true, definition: Photo file name without .png in public storage.}
+      - {name: photo, type: text, required: true, definition: "Photo file name without .png in public storage: the garment's id, or for a duplicate the original's until its own photo is uploaded."}
       - {name: photoVersion, type: text, required: false, definition: Set when the photo is replaced; part of the photo URL so caches show the new one.}
       - {name: price, type: money-eur, required: false, definition: "What was paid, rounded to whole cents.", constraints: "≥ 0", term: term:price}
       - {name: purchased, type: date, required: false, definition: Purchase date., constraints: "≤ divested"}

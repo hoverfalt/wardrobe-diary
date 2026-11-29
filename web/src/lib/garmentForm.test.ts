@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { applyBulk, changedFields, checkPhoto, nextPhotoId, parseGarmentForm, toForm, type GarmentFields } from "./garmentForm";
+import {
+  applyBulk,
+  changedFields,
+  checkPhoto,
+  duplicateFields,
+  duplicateName,
+  nextPhotoId,
+  parseGarmentForm,
+  planDuplicates,
+  toForm,
+  type GarmentFields,
+} from "./garmentForm";
 
 const vest: GarmentFields = {
   category: "Jackets and hoodies",
@@ -113,5 +124,51 @@ describe("bulk changes", () => {
   it("explains what can't be applied", () => {
     expect(applyBulk(vest, { type: "divest", date: "2017-01-01" })).toContain("after the divest date");
     expect(typeof applyBulk(vest, { type: "category", category: "Hats" })).toBe("string");
+  });
+});
+
+describe("duplicates", () => {
+  it("names a duplicate with the next number, keeping its zero-padding", () => {
+    expect(duplicateName("Sloggi 01", [])).toBe("Sloggi 02");
+    expect(duplicateName("Sloggi 09", [])).toBe("Sloggi 10");
+    expect(duplicateName("Win Win black 3", [])).toBe("Win Win black 4");
+    expect(duplicateName("Polo 099", [])).toBe("Polo 100");
+  });
+
+  it("appends 02 to a name without a number", () => {
+    expect(duplicateName("North Bend black vest", [])).toBe("North Bend black vest 02");
+  });
+
+  it("counts on past names already in use", () => {
+    expect(duplicateName("Sloggi 01", ["Sloggi 01", "sloggi 02", "Sloggi 03"])).toBe("Sloggi 04");
+    expect(duplicateName("Vest", ["Vest", "Vest 02"])).toBe("Vest 03");
+  });
+
+  it("copies the fields, active and with no wears before tracking, sharing the photo", () => {
+    const divested = { ...vest, divested: "2020-01-01", detailsUnavailable: true, photoVersion: "v2", tags: ["second-hand"] };
+    expect(duplicateFields(divested, "North Bend black vest 02")).toEqual({
+      ...vest,
+      item: "North Bend black vest 02",
+      divested: null,
+      timesUsedInit: 0,
+      photoVersion: "v2",
+      tags: ["second-hand"],
+    });
+  });
+
+  it("plans several duplicates with distinct ids and names", () => {
+    const original = { id: "Jackets_and_hoodies-006", ...vest, item: "Vest 01" };
+    const existing = [
+      { id: "Jackets_and_hoodies-006", category: vest.category, item: "Vest 01" },
+      { id: "Jackets_and_hoodies-034", category: vest.category, item: "Other jacket" },
+      { id: "Knits-002", category: "Knits", item: "Vest 02" },
+    ];
+    const plan = planDuplicates([original, original], existing);
+    expect(plan.map((p) => [p.id, p.fields.item, p.fields.photo, p.from])).toEqual([
+      ["Jackets_and_hoodies-035", "Vest 02", "Jackets_and_hoodies-006", "Jackets_and_hoodies-006"],
+      ["Jackets_and_hoodies-036", "Vest 03", "Jackets_and_hoodies-006", "Jackets_and_hoodies-006"],
+    ]);
+    // The stored fields never carry an id: a copied id would give the public data two garments with one id.
+    expect(plan.every((p) => !("id" in p.fields))).toBe(true);
   });
 });

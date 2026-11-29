@@ -31,7 +31,7 @@
   "@type": "dct:PeriodOfTime",
   "dcat:startDate": "2018-01-01"
  },
- "owl:versionInfo": "0.5.5",
+ "owl:versionInfo": "0.5.6",
  "dcat:dataset": [
   {
    "@id": "https://wardrobediary.io/data#garments",
@@ -79,7 +79,7 @@
      "@id": "https://wardrobediary.io/data#garments.id",
      "@type": "schema:PropertyValue",
      "schema:name": "id",
-     "schema:description": "Garment id, from the original Sheet's Photo id (e.g. Jackets_and_hoodies-006); also the photo file name.",
+     "schema:description": "Garment id, from the original Sheet's Photo id (e.g. Jackets_and_hoodies-006); also the photo file name, except for a duplicate that still shares its original's photo.",
      "schema:valueReference": "text",
      "required": true,
      "constraints": "pattern <Category_words>-NNN; unique"
@@ -116,7 +116,7 @@
      "@id": "https://wardrobediary.io/data#garments.photo",
      "@type": "schema:PropertyValue",
      "schema:name": "photo",
-     "schema:description": "Photo file name without .png in public storage.",
+     "schema:description": "Photo file name without .png in public storage: the garment's id, or for a duplicate the original's until its own photo is uploaded.",
      "schema:valueReference": "text",
      "required": true
     },

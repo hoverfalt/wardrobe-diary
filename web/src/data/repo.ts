@@ -105,7 +105,7 @@ export async function updateGarments(
       tx.set(refs[i], next[i]);
     });
     if (pub.exists()) {
-      const updated = withGarments(pub.data() as PublicData, updates.map((u, i) => ({ id: u.id, ...next[i] })));
+      const updated = withGarments(pub.data() as PublicData, updates.map((u, i) => ({ ...next[i], id: u.id })));
       tx.update(publicRef, { garments: updated.garments });
     }
   });
@@ -182,18 +182,33 @@ export function useGarment(uid: string, id: string): GarmentFields | null | unde
 
 /** Creates a garment (R-27 phase b) in one transaction: the garment doc (refused if the id is taken),
  *  a history entry with no previous version, and its entry appended to the public data document. */
-export async function createGarment(uid: string, id: string, fields: GarmentFields): Promise<void> {
-  const garmentRef = doc(db, "users", uid, "garments", id);
+export function createGarment(uid: string, id: string, fields: GarmentFields): Promise<void> {
+  return createGarments(uid, [{ id, fields }]);
+}
+
+/** Creates garments in one transaction (adding, duplicating), each with a history entry; refuses if any id is
+ *  already in use. */
+export async function createGarments(
+  uid: string,
+  garments: { id: string; fields: GarmentFields; note?: string }[],
+): Promise<void> {
+  if (garments.length > 240) throw new Error("Too many garments in one save (max 240)");
   const publicRef = doc(db, "users", uid, "public", "data");
-  const historyRef = doc(collection(db, "users", uid, "garments", id, "history"));
   await runTransaction(db, async (tx) => {
-    const [existing, pub] = [await tx.get(garmentRef), await tx.get(publicRef)];
-    if (existing.exists()) throw new Error(`Photo id ${id} is already in use`);
-    tx.set(garmentRef, fields);
-    tx.set(historyRef, { savedAt: serverTimestamp(), before: null, after: fields });
+    const refs = garments.map((g) => doc(db, "users", uid, "garments", g.id));
+    const pub = await tx.get(publicRef);
+    const existing = await Promise.all(refs.map((r) => tx.get(r)));
+    existing.forEach((e, i) => {
+      if (e.exists()) throw new Error(`Photo id ${garments[i].id} is already in use`);
+    });
+    garments.forEach((g, i) => {
+      const historyRef = doc(collection(db, "users", uid, "garments", g.id, "history"));
+      tx.set(refs[i], g.fields);
+      tx.set(historyRef, { savedAt: serverTimestamp(), before: null, after: g.fields, ...(g.note ? { note: g.note } : {}) });
+    });
     if (pub.exists()) {
       const data = pub.data() as PublicData;
-      tx.update(publicRef, { garments: [...data.garments, { id, ...fields }] });
+      tx.update(publicRef, { garments: [...data.garments, ...garments.map((g) => ({ ...g.fields, id: g.id }))] });
     }
   });
 }

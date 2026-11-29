@@ -126,6 +126,43 @@ export function nextPhotoId(category: string, existingIds: string[]): string {
   return `${prefix}${String(Math.max(0, ...used) + 1).padStart(3, "0")}`;
 }
 
+/** A duplicate's name: the number at the end of the name plus one, zero-padded as before ("Sloggi 01" →
+ *  "Sloggi 02"), or " 02" appended when there is none; counting on while the name is taken (`taken`, compared
+ *  ignoring case: the names in the same category). */
+export function duplicateName(item: string, taken: Iterable<string>): string {
+  const used = new Set([...taken].map((n) => n.trim().toLowerCase()));
+  const m = item.trim().match(/^(.*?)(\d+)$/);
+  const [base, width, start] = m ? [m[1], m[2].length, Number(m[2]) + 1] : [`${item.trim()} `, 2, 2];
+  for (let n = start; ; n++) {
+    const name = `${base}${String(n).padStart(width, "0")}`;
+    if (!used.has(name.toLowerCase())) return name;
+  }
+}
+
+/** A duplicate's fields: the garment's own, with the new name, active (no divest date) and no wears before
+ *  tracking. It shares the original's photo file (`photo`, `photoVersion`) until its own photo is uploaded. */
+export function duplicateFields(g: GarmentFields, item: string): GarmentFields {
+  const { detailsUnavailable: _, ...rest } = g;
+  return { ...rest, item, divested: null, timesUsedInit: 0 };
+}
+
+/** Duplicates of several garments: each gets the next free Photo id in its category and the next free name,
+ *  counting the duplicates planned before it, so two copies of one garment become 02 and 03. */
+export function planDuplicates(
+  originals: (GarmentFields & { id: string })[],
+  existing: { id: string; category: string; item: string }[],
+): { id: string; fields: GarmentFields; from: string }[] {
+  const all = [...existing];
+  return originals.map((g) => {
+    const id = nextPhotoId(g.category, all.map((x) => x.id));
+    const item = duplicateName(g.item, all.filter((x) => x.category === g.category).map((x) => x.item));
+    const { id: from, ...original } = g; // the stored fields never include the id
+    const fields = duplicateFields(original, item);
+    all.push({ id, category: g.category, item });
+    return { id, fields, from };
+  });
+}
+
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024; // also enforced by storage.rules
 
 /** Problems that block uploading a photo file (the framed PNG, see lib/photoFrame.ts). */
