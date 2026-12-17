@@ -16,8 +16,8 @@ How this file works:
   user" (e.g. `/garment/Shoes-026`, `/garment/Pants-007`, `/garment/Shorts-016`): they served the generic app shell,
   with the canonical address set only by JavaScript (R-54). Every garment now has its own HTML page, built at deploy,
   and is in the sitemap. Same day Google confirmed the earlier 404 fix.
-- **Open for Olof:** in Search Console, resubmit the sitemap (now ~660 addresses) and "Validate fix" on the duplicate
-  reason. Google re-checks over days to weeks.
+- **2026-12-17:** Olof resubmitted the sitemap (now ~660 addresses) and started "Validate fix" on the duplicate
+  reason in Search Console. Google re-checks over days to weeks; nothing open until it reports back.
 
 ## Where we left off (2026-11-19)
 
