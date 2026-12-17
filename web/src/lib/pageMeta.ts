@@ -4,6 +4,8 @@
 // same tags when moving between pages. Pure (no React or Firebase imports), so vite.config.ts can use it.
 import { CATEGORY_ORDER, categoryFromSlug, categorySlug } from "./categories";
 import type { Route } from "./route";
+import { tagsOf, TAGS } from "./tags";
+import type { Garment } from "../types";
 
 export const SITE = "https://wardrobediary.io";
 const SUFFIX = " – The Wardrobe Diary Project";
@@ -13,9 +15,24 @@ export interface PageMeta {
   description: string;
   /** Path of the canonical address; absent for pages that shouldn't be indexed (owner-only, not found). */
   canonical?: string;
+  /** Link-preview image (a garment's photo). */
+  image?: string;
 }
 
-export function pageMeta(route: Route, garmentName?: string): PageMeta {
+const eur = new Intl.NumberFormat("fi-FI", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
+
+/** A garment's photo in the public bucket (the same URL as firebase.ts' photoUrl, without the SDK's config). */
+export const garmentPhotoUrl = (g: Pick<Garment, "photo" | "photoVersion">) =>
+  g.photo
+    ? `https://firebasestorage.googleapis.com/v0/b/threddit-297417.appspot.com/o/${encodeURIComponent(`${g.photo}.png`)}?alt=media` +
+      (g.photoVersion ? `&v=${encodeURIComponent(g.photoVersion)}` : "")
+    : undefined;
+
+/** Garment ids the build writes a page for (also safe as file names); others get the app shell. */
+export const prerenderableGarmentId = (id: string) => /^[A-Za-z0-9_-]+$/.test(id);
+
+/** `garment` is the garment shown on a garment page, once known (its name, facts and photo). */
+export function pageMeta(route: Route, garment?: Garment): PageMeta {
   switch (route.page) {
     case "dashboard":
       return {
@@ -40,12 +57,26 @@ export function pageMeta(route: Route, garmentName?: string): PageMeta {
         canonical: `/category/${route.slug}`,
       };
     }
-    case "garment":
+    case "garment": {
+      const canonical = `/garment/${encodeURIComponent(route.id)}`;
+      if (!garment) {
+        return {
+          title: `Garment${SUFFIX}`,
+          description: "A garment: price, dates, materials, times worn, cost per wear and wears per month, from a daily wardrobe log since 2018.",
+          canonical,
+        };
+      }
+      const bought = [garment.purchased && `bought ${garment.purchased}`, garment.price != null && `for ${eur.format(garment.price)}`]
+        .filter(Boolean)
+        .join(" ");
+      const facts = [garment.category, bought, garment.divested && `divested ${garment.divested}`].filter(Boolean).join(", ");
       return {
-        title: `${garmentName ?? "Garment"}${SUFFIX}`,
-        description: `${garmentName ?? "A garment"}: price, dates, materials, times worn, cost per wear and wears per month, from a daily wardrobe log since 2018.`,
-        canonical: `/garment/${encodeURIComponent(route.id)}`,
+        title: `${garment.item}${SUFFIX}`,
+        description: `${garment.item} (${facts}): materials, times worn, cost per wear and wears per month, from a daily wardrobe log since 2018.`,
+        canonical,
+        image: garmentPhotoUrl(garment),
       };
+    }
     case "log":
       return { title: `Log${SUFFIX}`, description: "Daily logging (owner only)." };
     case "manage":
@@ -77,15 +108,34 @@ export function headTags(meta: PageMeta): string {
     `<meta property="og:title" content="${escape(meta.title)}" />`,
     `<meta property="og:description" content="${escape(meta.description)}" />`,
     url && `<meta property="og:url" content="${url}" />`,
+    meta.image && `<meta property="og:image" content="${escape(meta.image)}" />`,
   ]
     .filter(Boolean)
     .join("\n    ");
 }
 
+/** The facts a garment's prerendered page lists (the app shows them, and its wear statistics, once loaded). */
+function garmentFacts(g: Garment): string {
+  const rows: [string, string | null][] = [
+    ["Category", `<a href="/category/${categorySlug(g.category)}">${escape(g.category)}</a>`],
+    ["Details", g.details ? escape(g.details) : null],
+    ["Price", g.price != null ? escape(eur.format(g.price)) : null],
+    ["Purchased", g.purchased],
+    ["Divested", g.divested ?? "Still in use"],
+    ["Materials", g.materials ? escape(g.materials) : null],
+    ["Weight", g.weightG != null ? `${g.weightG} g` : null],
+    ["Tags", tagsOf(g).map((t) => TAGS[t].label).join(", ") || null],
+  ];
+  return `<dl>${rows
+    .filter(([, v]) => v)
+    .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
+    .join("")}</dl>`;
+}
+
 /** The text a prerendered page shows until the app has loaded (and what crawlers see without JavaScript):
- *  its heading and description, and links to the other public pages. */
-export function prerenderBody(route: Route): string {
-  const meta = pageMeta(route);
+ *  its heading and description (a garment's facts), and links to the other public pages. */
+export function prerenderBody(route: Route, garment?: Garment): string {
+  const meta = pageMeta(route, garment);
   const heading = meta.title.replace(SUFFIX, "");
   const links = [
     ["/", "The Wardrobe Diary Project"],
@@ -99,12 +149,13 @@ export function prerenderBody(route: Route): string {
   // Minimal inline style: the app's stylesheet loads with its JavaScript, and this shows only until then.
   const style =
     "<style>.prerender{font-family:system-ui,sans-serif;max-width:46em;margin:24px auto;padding:0 16px;line-height:1.5}" +
-    ".prerender ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}</style>";
+    ".prerender ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}" +
+    ".prerender dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px}.prerender dd{margin:0}</style>";
   return [
     style,
     `<div class="prerender">`,
     `<h1>${escape(heading)}</h1>`,
-    `<p>${escape(meta.description)}</p>`,
+    garment ? garmentFacts(garment) : `<p>${escape(meta.description)}</p>`,
     `<p>Loading the data…</p>`,
     `<nav><ul>${links.map(([href, text]) => `<li><a href="${href}">${escape(text)}</a></li>`).join("")}</ul></nav>`,
     `</div>`,

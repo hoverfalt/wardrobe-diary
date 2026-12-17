@@ -353,6 +353,11 @@ Never run a bare `firebase deploy` or `--only hosting` without the `:app` target
   their own title, description, canonical address and a short text in `#root` (`lib/pageMeta.ts`), served by explicit
   rewrites in `firebase.json`; `App.tsx` sets the same tags on every page change (garment pages included).
   `pageMeta.test.ts` checks the sitemap, `PRERENDERED` and the rewrites agree: a new public page needs all three.
+  **Garment pages (R-54)** are built too: the build reads the public data over REST (so `npm run build` needs the
+  network; not in emulator mode) and writes `dist/garment/<id>.html` (facts, photo as `og:image`) for every garment,
+  appended to `dist/sitemap.xml` (the source `public/sitemap.xml` keeps only the fixed pages). Hosting serves them
+  through `cleanUrls: true` (no rewrites; `/x.html` addresses 301 to `/x`); garments added since the last deploy get
+  the app shell.
   `robots.txt` keeps crawlers off `/log`, `/manage`, `/mcp` and `/pages/`. GA4 (G-HYJZNEMFV0, the old site's) loads only on wardrobediary.io.
 - App pages: `/dashboard` Dashboard, `/category/<slug>`, `/garment/<id>`, `/materials`, `/log`, `/manage` (owner = `VITE_OWNER_UID`); routing in `web/src/lib/route.ts` (no library).
   The top nav (Dashboard, Log, Manage, Sign in/out) must fit a phone; sub-pages such as `/materials` are linked

@@ -10,6 +10,15 @@ How this file works:
 - When an item is finished it moves to **Done** with the date. Decisions record what was chosen and why.
 - IDs (`R-12`) are never reused, so commits and conversations can refer to them.
 
+## Where we left off (2026-12-17)
+
+- **Done 2026-12-17:** Search Console (2026-12-14): garment pages "Duplicate, Google chose different canonical than
+  user" (e.g. `/garment/Shoes-026`, `/garment/Pants-007`, `/garment/Shorts-016`): they served the generic app shell,
+  with the canonical address set only by JavaScript (R-54). Every garment now has its own HTML page, built at deploy,
+  and is in the sitemap. Same day Google confirmed the earlier 404 fix.
+- **Open for Olof:** in Search Console, resubmit the sitemap (now ~660 addresses) and "Validate fix" on the duplicate
+  reason. Google re-checks over days to weeks.
+
 ## Where we left off (2026-11-19)
 
 - **Done 2026-11-19:** R-53 confirmed: `/category/socks`, `/category/jackets-and-hoodies` and the home page are
@@ -133,6 +142,8 @@ Reference values: the live site's tables are saved in `reference/live/*.csv` (gi
 
 ## Decisions made
 
+- **2026-12-17** Garment pages are built as static HTML at deploy (R-54), not rendered by a Cloud Function or left
+  out of the index: no running cost, and pages are only stale for garments added since the last deploy.
 - **2026-11-08 Tap-to-select keeps using the latest model from Hugging Face (Olof):** following the latest model
   version has its advantages, and with no external users an outage or a breaking model change costs little.
   Pinning or self-hosting is R-51.
@@ -204,6 +215,14 @@ Reference values: the live site's tables are saved in `reference/live/*.csv` (gi
 
 ## Done
 
+- **R-54** 2026-12-17 Garment pages for search engines (Search Console 2026-12-14: "Duplicate, Google chose different
+  canonical than user" on garment pages, which served the identical app shell with no canonical before JavaScript).
+  The build (`prerenderPages` in `vite.config.ts`) reads the public data once over REST and writes
+  `garment/<id>.html` for every garment: own title, description (category, purchase, price, divest), canonical
+  address, `og:image` photo, and the facts (category link, details, price, dates, materials, weight, tags) in
+  `#root` until the app loads; and appends them to `dist/sitemap.xml`. Served by Hosting's `cleanUrls` (now on:
+  `/x.html` 301s to `/x`), so no per-garment rewrites. A garment added after a deploy gets the app shell until the
+  next deploy. `App.tsx` passes the garment to `pageMeta`, so the tags agree once loaded.
 - **R-53** 2026-11-13 Public pages render for Google (Search Console: `/category/socks` and
   `/category/jackets-and-hoodies` crawled, not indexed; the live test's screenshot showed only "Loading…").
   `usePublicWardrobe` now reads `public/data` once over Firestore REST (`fetchPublicData`, as the MCP server does)

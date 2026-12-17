@@ -8,6 +8,7 @@
       "**/node_modules/**",
       "assets/ort-wasm-*.wasm"
     ],
+    "cleanUrls": true,
     "rewrites": [
       {
         "source": "/mcp",

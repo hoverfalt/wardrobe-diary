@@ -5,6 +5,7 @@ import { usePublicWardrobe } from "./data/repo";
 import { auth, EMULATORS, OWNER_UID, signIn, signOutUser } from "./firebase";
 import { pageMeta, SITE } from "./lib/pageMeta";
 import { navigate, useRoute, type Route } from "./lib/route";
+import type { Garment } from "./types";
 
 /** A page loaded only when first shown (R-18: the charts and the owner-only pages are separate files). If the
  *  file is gone because a new version was deployed while the page was open, reload once to get the new one. */
@@ -43,8 +44,8 @@ export function App() {
   const wardrobe = usePublicWardrobe(OWNER_UID);
   const { range, control } = useDateRange();
   const isOwner = user?.uid === OWNER_UID;
-  const garmentName = route.page === "garment" ? wardrobe?.garments.find((g) => g.id === route.id)?.item : undefined;
-  useEffect(() => applyPageMeta(route, garmentName), [route, garmentName]);
+  const garment = route.page === "garment" ? wardrobe?.garments.find((g) => g.id === route.id) : undefined;
+  useEffect(() => applyPageMeta(route, garment), [route, garment]);
   const signInPrompt = user === null ? <button onClick={signIn}>Sign in with Google</button> : null;
 
   return (
@@ -117,8 +118,8 @@ export function App() {
 
 /** Title, description and canonical address of the page shown (lib/pageMeta.ts; the build writes the same into the
  *  public pages' HTML), kept in step when moving between pages. */
-function applyPageMeta(route: Route, garmentName?: string) {
-  const meta = pageMeta(route, garmentName);
+function applyPageMeta(route: Route, garment?: Garment) {
+  const meta = pageMeta(route, garment);
   document.title = meta.title;
   const set = (selector: string, make: () => HTMLElement, attr: string, value: string | undefined) => {
     let el = document.head.querySelector<HTMLElement>(selector);
