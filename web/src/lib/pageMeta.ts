@@ -132,6 +132,20 @@ function garmentFacts(g: Garment): string {
     .join("")}</dl>`;
 }
 
+const EMBEDDED_ID = "garment-data";
+
+/** A garment's details embedded in its prerendered page, so the app shows them (and keeps the page's title) at once
+ *  instead of "Loading…" until the whole wardrobe has been read: to a crawler whose snapshot comes before that,
+ *  every garment page looked the same (R-55). */
+export const embedGarment = (g: Garment) =>
+  `<script type="application/json" id="${EMBEDDED_ID}">${JSON.stringify(g).replace(/</g, "\\u003c")}</script>`;
+
+/** The garment embedded in this page's HTML, if any. */
+export function embeddedGarment(doc: Pick<Document, "getElementById">): Garment | undefined {
+  const text = doc.getElementById(EMBEDDED_ID)?.textContent;
+  return text ? (JSON.parse(text) as Garment) : undefined;
+}
+
 /** The text a prerendered page shows until the app has loaded (and what crawlers see without JavaScript):
  *  its heading and description (a garment's facts), and links to the other public pages. */
 export function prerenderBody(route: Route, garment?: Garment): string {

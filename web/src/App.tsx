@@ -3,9 +3,12 @@ import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { useDateRange } from "./components/DateRangeControl";
 import { usePublicWardrobe } from "./data/repo";
 import { auth, EMULATORS, OWNER_UID, signIn, signOutUser } from "./firebase";
-import { pageMeta, SITE } from "./lib/pageMeta";
+import { embeddedGarment, pageMeta, SITE } from "./lib/pageMeta";
 import { navigate, useRoute, type Route } from "./lib/route";
 import type { Garment } from "./types";
+
+/** The garment of the page first opened, from its HTML (lib/pageMeta.ts): shown until the public data has loaded. */
+const embedded = embeddedGarment(document);
 
 /** A page loaded only when first shown (R-18: the charts and the owner-only pages are separate files). If the
  *  file is gone because a new version was deployed while the page was open, reload once to get the new one. */
@@ -44,7 +47,7 @@ export function App() {
   const wardrobe = usePublicWardrobe(OWNER_UID);
   const { range, control } = useDateRange();
   const isOwner = user?.uid === OWNER_UID;
-  const garment = route.page === "garment" ? wardrobe?.garments.find((g) => g.id === route.id) : undefined;
+  const garment = route.page === "garment" ? (wardrobe ? wardrobe.garments : embedded ? [embedded] : []).find((g) => g.id === route.id) : undefined;
   useEffect(() => applyPageMeta(route, garment), [route, garment]);
   const signInPrompt = user === null ? <button onClick={signIn}>Sign in with Google</button> : null;
 
@@ -67,7 +70,7 @@ export function App() {
         {route.page === "category" && (
           <CategoryPage slug={route.slug} wardrobe={wardrobe} range={range} rangeControl={control} />
         )}
-        {route.page === "garment" && <GarmentPage id={route.id} wardrobe={wardrobe} canEdit={isOwner} />}
+        {route.page === "garment" && <GarmentPage id={route.id} garment={garment} wardrobe={wardrobe} canEdit={isOwner} />}
         {route.page === "notFound" && (
           <section>
             <h2>Page not found</h2>

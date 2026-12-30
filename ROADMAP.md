@@ -10,6 +10,14 @@ How this file works:
 - When an item is finished it moves to **Done** with the date. Decisions record what was chosen and why.
 - IDs (`R-12`) are never reused, so commits and conversations can refer to them.
 
+## Where we left off (2026-12-30)
+
+- **R-55 2026-12-30:** Search Console's validation of the garment-page duplicates (R-54) failed; garment pages now
+  show their own details without waiting for the public data (see Done).
+- **Open for Olof:** live test on `/garment/Shoes-012` (its HTML should contain `garment-data`), request indexing for
+  it and a few other failed pages, then start a new validation. Confirmed when Google's selected canonical for
+  Shoes-012 is its own address (it was Pants-019). Expected leftovers: old addresses under "Page with redirect".
+
 ## Where we left off (2026-12-17)
 
 - **Done 2026-12-17:** Search Console (2026-12-14): garment pages "Duplicate, Google chose different canonical than
@@ -215,6 +223,11 @@ Reference values: the live site's tables are saved in `reference/live/*.csv` (gi
 
 ## Done
 
+- **R-55** 2026-12-30 Garment pages stay distinct while loading (Search Console: R-54's validation failed, also for
+  pages crawled after its deploy; Google chose Pants-019 as the canonical of Shoes-012). Once the JavaScript ran, the
+  app replaced the page's own title and facts with a generic title and "Loading…" until the whole wardrobe (3.7 MB of
+  JSON) had loaded, the same on every garment page. The build now embeds each garment in its page
+  (`embedGarment`), and the app shows it at once; the wear statistics follow when the public data arrives.
 - **R-54** 2026-12-17 Garment pages for search engines (Search Console 2026-12-14: "Duplicate, Google chose different
   canonical than user" on garment pages, which served the identical app shell with no canonical before JavaScript).
   The build (`prerenderPages` in `vite.config.ts`) reads the public data once over REST and writes

@@ -14,6 +14,7 @@ import { formatFi, todayIso } from "../lib/dates";
 import { fibreClass, parseMaterials, type FibreClass } from "../lib/materials";
 import { itemListing, TRACKING_START } from "../lib/metrics";
 import type { Wardrobe } from "../lib/publicData";
+import type { Garment } from "../types";
 
 export const CLASS_COLORS: Record<FibreClass, string> = {
   natural: "var(--fibre-natural)",
@@ -28,8 +29,8 @@ export const CLASS_LABELS: Record<FibreClass, string> = {
   other: "Other",
 };
 
-export function GarmentPage({ id, wardrobe, canEdit }: { id: string; wardrobe: Wardrobe | null; canEdit: boolean }) {
-  const g = wardrobe?.garments.find((x) => x.id === id);
+/** `garment` may be known (from the page's HTML) before `wardrobe`: its details then show without the wear statistics. */
+export function GarmentPage({ id, garment: g, wardrobe, canEdit }: { id: string; garment?: Garment; wardrobe: Wardrobe | null; canEdit: boolean }) {
   const row = useMemo(
     () => (wardrobe && g ? itemListing([g], wardrobe.days, { from: TRACKING_START, to: todayIso() })[0] : undefined),
     [wardrobe, g],
@@ -58,7 +59,7 @@ export function GarmentPage({ id, wardrobe, canEdit }: { id: string; wardrobe: W
     [dates],
   );
 
-  if (!wardrobe) return <p>Loading…</p>;
+  if (!g && !wardrobe) return <p>Loading…</p>;
   if (!g) return <section><Link to={{ page: "dashboard" }}>← Dashboard</Link><p>No garment with id {id}.</p></section>;
   const src = photoUrl(g);
   const active = row ? row.active : !g.divested;
@@ -114,12 +115,13 @@ export function GarmentPage({ id, wardrobe, canEdit }: { id: string; wardrobe: W
         </div>
       )}
 
-      <div className="stat-tiles">
+      {!wardrobe && <p className="muted">Loading the wears…</p>}
+      {wardrobe && <div className="stat-tiles">
         <div><strong>{row?.lifetimeWears ?? g.timesUsedInit}</strong><span>times worn{g.timesUsedInit ? ` (${g.timesUsedInit} before tracking)` : ""}</span></div>
         <div><strong>{row?.costPerWear == null ? "–" : formatEur2(row.costPerWear)}</strong><span>cost per wear</span></div>
         <div><strong>{row ? row.wearsPerMonth.toFixed(1).replace(".", ",") : "–"}</strong><span>wears per month</span></div>
         <div><strong>{dates.length ? formatFi(dates[dates.length - 1]) : "–"}</strong><span>last worn{dates.length ? ` (first ${formatFi(dates[0])})` : ""}</span></div>
-      </div>
+      </div>}
 
       <DefinitionLinks items={[["Times worn", "term:lifetime-wears"], ["Cost per wear", "term:cost-per-wear"], ["Wears per month", "term:wears-per-month"]]} />
 

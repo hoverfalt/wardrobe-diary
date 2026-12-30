@@ -357,7 +357,9 @@ Never run a bare `firebase deploy` or `--only hosting` without the `:app` target
   network; not in emulator mode) and writes `dist/garment/<id>.html` (facts, photo as `og:image`) for every garment,
   appended to `dist/sitemap.xml` (the source `public/sitemap.xml` keeps only the fixed pages). Hosting serves them
   through `cleanUrls: true` (no rewrites; `/x.html` addresses 301 to `/x`); garments added since the last deploy get
-  the app shell.
+  the app shell. Each page also embeds its garment as JSON (`embedGarment` / `embeddedGarment` in `lib/pageMeta.ts`, R-55),
+  so the app shows its details and title before the public data has loaded: a page must never fall back to a generic
+  "Loading…" that looks the same for every garment to a crawler.
   `robots.txt` keeps crawlers off `/log`, `/manage`, `/mcp` and `/pages/`. GA4 (G-HYJZNEMFV0, the old site's) loads only on wardrobediary.io.
 - App pages: `/dashboard` Dashboard, `/category/<slug>`, `/garment/<id>`, `/materials`, `/log`, `/manage` (owner = `VITE_OWNER_UID`); routing in `web/src/lib/route.ts` (no library).
   The top nav (Dashboard, Log, Manage, Sign in/out) must fit a phone; sub-pages such as `/materials` are linked

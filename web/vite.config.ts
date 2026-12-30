@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fetchPublicData } from "./src/lib/firestoreRest";
-import { headTags, pageMeta, prerenderableGarmentId, prerenderBody, prerenderFile, PRERENDERED, SITE } from "./src/lib/pageMeta";
+import { embedGarment, headTags, pageMeta, prerenderableGarmentId, prerenderBody, prerenderFile, PRERENDERED, SITE } from "./src/lib/pageMeta";
 import type { Route } from "./src/lib/route";
 import type { Garment } from "./src/types";
 
@@ -46,8 +46,8 @@ function prerenderPages(): Plugin {
       }
       const write = (path: string, route: Route, garment?: Garment) => {
         const html = shell
-          .replace("<title>Wardrobe Diary</title>", headTags(pageMeta(route, garment)))
-          .replace('<div id="root"></div>', `<div id="root">${prerenderBody(route, garment)}</div>`);
+          .replace("<title>Wardrobe Diary</title>", () => headTags(pageMeta(route, garment)))
+          .replace('<div id="root"></div>', () => `<div id="root">${prerenderBody(route, garment)}</div>${garment ? embedGarment(garment) : ""}`);
         const file = resolve(outDir, path);
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, html);

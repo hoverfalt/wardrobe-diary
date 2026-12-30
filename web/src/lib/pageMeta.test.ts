@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { garmentPhotoUrl, headTags, pageMeta, prerenderableGarmentId, prerenderBody, prerenderFile, PRERENDERED } from "./pageMeta";
+import { embeddedGarment, embedGarment, garmentPhotoUrl, headTags, pageMeta, prerenderableGarmentId, prerenderBody, prerenderFile, PRERENDERED } from "./pageMeta";
 import type { Garment } from "../types";
 
 const root = new URL("../../../", import.meta.url);
@@ -66,6 +66,15 @@ describe("page metadata and prerendered pages", () => {
       expect(body).toContain("<dt>Divested</dt><dd>Still in use</dd>");
       expect(body).toContain("<dt>Tags</dt><dd>Second hand</dd>");
       expect(body).toContain("<dt>Weight</dt><dd>1450 g</dd>");
+    });
+
+    it("embeds the garment so the app can show it before the data has loaded (R-55)", () => {
+      const tricky = { ...g, details: "</script><b>" };
+      const html = embedGarment(tricky);
+      expect(html.match(/<\/script>/g)).toHaveLength(1);
+      const textContent = html.replace(/^<script[^>]*>/, "").replace(/<\/script>$/, "");
+      expect(embeddedGarment({ getElementById: () => ({ textContent }) as HTMLElement })).toEqual(tricky);
+      expect(embeddedGarment({ getElementById: () => null })).toBeUndefined();
     });
 
     it("prerenders only ids that are safe file names", () => {
